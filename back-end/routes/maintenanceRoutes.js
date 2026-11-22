@@ -15,7 +15,9 @@ router.get("/", async (req, res) => {
         m.activity_type AS "activityType",
         m.description,
         m.activity_date AS "activityDate",
-        m.created_at AS "createdAt"
+        m.created_at AS "createdAt",
+        m.verification_status AS "verificationStatus"
+
       FROM maintenance_activities m
       INNER JOIN assets a
         ON m.asset_id = a.asset_id
@@ -83,7 +85,9 @@ router.post("/", async (req, res) => {
          activity_type AS "activityType",
          description,
          activity_date AS "activityDate",
-         created_at AS "createdAt"`,
+         created_at AS "createdAt",
+         verification_status AS "verificationStatus"`,
+
       [assetId.trim(), activityType, description.trim(), activityDate || null],
     );
 
@@ -108,6 +112,63 @@ router.post("/", async (req, res) => {
   }
 });
 
+
+// PATCH update maintenance activity verification status
+router.patch("/:activityId/verification", async (req, res) => {
+  const { activityId } = req.params;
+  const { verificationStatus } = req.body;
+
+  const allowedStatuses = ["Pending", "Verified", "Rejected"];
+
+  // Validate activity ID
+  if (!/^\d+$/.test(activityId) || Number(activityId) <= 0) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid activity ID.",
+    });
+  }
+
+  // Validate verification status
+  if (!allowedStatuses.includes(verificationStatus)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid verification status.",
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      `UPDATE maintenance_activities
+       SET verification_status = $1
+       WHERE activity_id = $2
+       RETURNING
+         activity_id AS "activityId",
+         verification_status AS "verificationStatus"`,
+      [verificationStatus, Number(activityId)]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Maintenance activity not found.",
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Verification status updated successfully.",
+      data: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Error updating verification status:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to update verification status.",
+    });
+  }
+});
+
 //new API
 // GET issues reported again after the latest cleaning
 router.get("/recurrence", async (req, res) => {
@@ -119,6 +180,7 @@ router.get("/recurrence", async (req, res) => {
           activity_date AS last_cleaning_date
         FROM maintenance_activities
         WHERE activity_type = 'Cleaning'
+        AND verification_status = 'Verified'
         ORDER BY asset_id, activity_date DESC, activity_id DESC
       ),
 
@@ -192,6 +254,50 @@ router.get("/recurrence", async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to detect maintenance recurrence",
+    });
+  }
+});
+
+
+// GET historical maintenance recurrence
+// //verified_cleanings: selects only confirmed cleaning activities.
+// PARTITION BY asset_id: calculates the sequence separately for each drain.
+// ORDER BY activity_date, activity_id: arranges cleaning events chronologically.
+// LEAD(activity_date): retrieves the next cleaning date.
+
+router.get("/recurrence/history", async (req, res) => {
+  try {
+    const result = await pool.query(`
+      WITH verified_cleanings AS (
+        SELECT
+          activity_id,
+          asset_id,
+          activity_date,
+          LEAD(activity_date) OVER (
+            PARTITION BY asset_id
+            ORDER BY activity_date, activity_id
+          ) AS next_cleaning_date
+        FROM maintenance_activities
+        WHERE activity_type = 'Cleaning'
+          AND verification_status = 'Verified'
+      )
+
+      SELECT *
+      FROM verified_cleanings
+      ORDER BY asset_id, activity_date;
+    `);
+
+    res.json({
+      success: true,
+      count: result.rows.length,
+      data: result.rows,
+    });
+  } catch (error) {
+    console.error("Error fetching historical cleanings:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch historical cleaning records",
     });
   }
 });
