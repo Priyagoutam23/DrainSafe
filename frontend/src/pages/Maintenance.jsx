@@ -140,33 +140,39 @@ function Maintenance() {
 
   const assetIds = [...new Set(history.map((record) => record.assetId))];
 
-// Calculate asset-wise maintenance effectiveness
-const assetAnalytics = Object.values(
-  recurrences.reduce((acc, record) => {
-    const assetId = record.assetId;
+  // Calculate asset-wise maintenance effectiveness
+  const assetAnalytics = Object.values(
+    recurrences.reduce((acc, record) => {
+      const assetId = record.assetId;
 
-    if (!acc[assetId]) {
-      acc[assetId] = {
-        assetId: assetId,
-        location: record.location,
-        recurrenceGroups: 0,
-        totalDays: 0,
-      };
-    }
+      if (!acc[assetId]) {
+        acc[assetId] = {
+          assetId: assetId,
+          location: record.location,
+          recurrenceGroups: 0,
+          totalDays: 0,
+        };
+      }
 
-    acc[assetId].recurrenceGroups += 1;
-    acc[assetId].totalDays += Number(record.daysToRecurrence);
+      acc[assetId].recurrenceGroups += 1;
+      acc[assetId].totalDays += Number(record.daysToRecurrence);
 
-    return acc;
-  }, {})
-).map((asset) => ({
-  ...asset,
-  averageDaysToRecurrence: Number(
-    (asset.totalDays / asset.recurrenceGroups).toFixed(1)
-  ),
-})).sort(
-  (a, b) => a.averageDaysToRecurrence - b.averageDaysToRecurrence
-);
+      return acc;
+    }, {}),
+  )
+    .map((asset) => ({
+      ...asset,
+      averageDaysToRecurrence: Number(
+        (asset.totalDays / asset.recurrenceGroups).toFixed(1),
+      ),
+    }))
+    .sort((a, b) => a.averageDaysToRecurrence - b.averageDaysToRecurrence);
+
+  // Calculate maintenance summary metrics
+  const totalAssetsWithRecurrence = assetAnalytics.length;
+
+  const fastestRecurrenceAsset = assetAnalytics[0] || null;
+
   //Create handleSubmit function
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -503,7 +509,6 @@ const assetAnalytics = Object.values(
                   <th className="p-3">Last Reported</th>
                   <th className="p-3">Days to Recurrence</th>
                   <th className="p-3">Status</th>
-                  
                 </tr>
               </thead>
 
@@ -538,7 +543,7 @@ const assetAnalytics = Object.values(
                         record.lastReportedAfterCleaning,
                       ).toLocaleDateString("en-IN")}
                     </td>
-                   
+
                     <td className="p-3 text-center font-semibold text-rose-700">
                       {record.daysToRecurrence} days
                     </td>
@@ -556,9 +561,8 @@ const assetAnalytics = Object.values(
         )}
       </section>
 
-            {/* Asset-wise Maintenance Effectiveness */}
+      {/* Asset-wise Maintenance Effectiveness */}
       <section className="mt-8 rounded-xl border border-slate-200 bg-white p-5">
-
         <h2 className="mb-2 text-lg font-semibold">
           Asset-wise Maintenance Effectiveness
         </h2>
@@ -567,14 +571,56 @@ const assetAnalytics = Object.values(
           Compare how quickly recurring issues return across drainage assets.
         </p>
 
+        {/* Maintenance Intelligence KPI Cards */}
+        {!recurrenceLoading &&
+          !recurrenceError &&
+          assetAnalytics.length > 0 && (
+            <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              {/* Total assets */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
+                <p className="text-sm font-medium text-slate-500">
+                  Assets with Recurrence
+                </p>
+
+                <p className="mt-2 text-3xl font-bold text-slate-900">
+                  {totalAssetsWithRecurrence}
+                </p>
+              </div>
+
+              {/* Fastest recurrence */}
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-5">
+                <p className="text-sm font-medium text-rose-700">
+                  Fastest Average Recurrence
+                </p>
+
+                <p className="mt-2 text-3xl font-bold text-rose-800">
+                  {fastestRecurrenceAsset?.averageDaysToRecurrence} days
+                </p>
+              </div>
+
+              {/* Fastest asset */}
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+                <p className="text-sm font-medium text-amber-700">
+                  Fastest Recurring Asset
+                </p>
+
+                <p className="mt-2 text-3xl font-bold text-amber-800">
+                  {fastestRecurrenceAsset?.assetId}
+                </p>
+
+                <p className="mt-1 text-sm text-amber-700">
+                  {fastestRecurrenceAsset?.location}
+                </p>
+              </div>
+            </div>
+          )}
+
         {recurrenceLoading ? (
           <p className="text-sm text-slate-500">
             Calculating asset analytics...
           </p>
         ) : recurrenceError ? (
-          <p className="text-sm text-rose-700">
-            {recurrenceError}
-          </p>
+          <p className="text-sm text-rose-700">{recurrenceError}</p>
         ) : assetAnalytics.length === 0 ? (
           <p className="text-sm text-slate-500">
             No asset analytics available yet.
@@ -582,7 +628,6 @@ const assetAnalytics = Object.values(
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-
               <thead>
                 <tr className="border-b bg-slate-50 text-slate-500">
                   <th className="p-3">Asset ID</th>
@@ -595,14 +640,9 @@ const assetAnalytics = Object.values(
               <tbody>
                 {assetAnalytics.map((asset) => (
                   <tr key={asset.assetId} className="border-b last:border-0">
+                    <td className="p-3 font-medium">{asset.assetId}</td>
 
-                    <td className="p-3 font-medium">
-                      {asset.assetId}
-                    </td>
-
-                    <td className="p-3">
-                      {asset.location}
-                    </td>
+                    <td className="p-3">{asset.location}</td>
 
                     <td className="p-3 text-center">
                       {asset.recurrenceGroups}
@@ -611,11 +651,9 @@ const assetAnalytics = Object.values(
                     <td className="p-3 font-semibold text-rose-700">
                       {asset.averageDaysToRecurrence} days
                     </td>
-
                   </tr>
                 ))}
               </tbody>
-
             </table>
           </div>
         )}
