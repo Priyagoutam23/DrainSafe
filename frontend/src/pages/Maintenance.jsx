@@ -173,6 +173,11 @@ function Maintenance() {
 
   const fastestRecurrenceAsset = assetAnalytics[0] || null;
 
+  const maxRecurrenceDays = Math.max(
+    ...assetAnalytics.map((asset) => asset.averageDaysToRecurrence),
+    1,
+  );
+
   //Create handleSubmit function
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -612,6 +617,50 @@ function Maintenance() {
                   {fastestRecurrenceAsset?.location}
                 </p>
               </div>
+            </div>
+          )}
+
+        {/* Visual Recurrence Analytics */}
+        {!recurrenceLoading &&
+          !recurrenceError &&
+          assetAnalytics.length > 0 && (
+            <div className="mb-8 rounded-xl border border-slate-200 p-5">
+              <h3 className="mb-5 text-base font-semibold">
+                Average Days to Recurrence by Asset
+              </h3>
+
+              {assetAnalytics.map((asset) => {
+                const barWidth =
+                  (asset.averageDaysToRecurrence / maxRecurrenceDays) * 100;
+
+                return (
+                  <div key={asset.assetId} className="mb-5 last:mb-0">
+                    <div className="mb-2 flex justify-between">
+                      <div>
+                        <p className="text-sm font-semibold">{asset.assetId}</p>
+                        <p className="text-xs text-slate-500">
+                          {asset.location}
+                        </p>
+                      </div>
+
+                      <p className="text-sm font-semibold">
+                        {asset.averageDaysToRecurrence} days
+                      </p>
+                    </div>
+
+                    <div className="h-3 w-full rounded-full bg-slate-100">
+                      <div
+                        className="h-3 rounded-full bg-rose-500 transition-all"
+                        style={{ width: `${barWidth}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+
+              <p className="mt-4 text-xs text-slate-500">
+                Shorter recurrence time indicates that an issue returned sooner.
+              </p>
             </div>
           )}
 
