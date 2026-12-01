@@ -22,6 +22,10 @@ function Maintenance() {
   const [recurrences, setRecurrences] = useState([]);
   const [recurrenceLoading, setRecurrenceLoading] = useState(true);
   const [recurrenceError, setRecurrenceError] = useState("");
+  const [historicalRecurrences, setHistoricalRecurrences] = useState([]);
+  const [historicalLoading, setHistoricalLoading] = useState(true);
+  const [historicalError, setHistoricalError] = useState("");
+
   // States for registered assets
   const [assets, setAssets] = useState([]);
   const [assetsLoading, setAssetsLoading] = useState(true);
@@ -108,6 +112,33 @@ function Maintenance() {
     };
 
     loadRecurrences();
+  }, []);
+
+  useEffect(() => {
+    const loadHistoricalRecurrences = async () => {
+      try {
+        setHistoricalLoading(true);
+        setHistoricalError("");
+
+        const response = await fetch(
+          "http://localhost:5000/api/maintenance/recurrence/history",
+        );
+
+        if (!response.ok) {
+          throw new Error("Failed to load historical recurrence data");
+        }
+
+        const result = await response.json();
+
+        setHistoricalRecurrences(result.data || []);
+      } catch (err) {
+        setHistoricalError(err.message);
+      } finally {
+        setHistoricalLoading(false);
+      }
+    };
+
+    loadHistoricalRecurrences();
   }, []);
 
   // Fetch registered assets
@@ -567,6 +598,105 @@ function Maintenance() {
       </section>
 
       {/* Asset-wise Maintenance Effectiveness */}
+
+      {/* Historical Recurrence Analysis */}
+      <section className="mt-8 rounded-xl border border-slate-200 bg-white p-5">
+        <h2 className="mb-2 text-lg font-semibold">
+          Historical Recurrence Analysis
+        </h2>
+
+        <p className="mb-5 text-sm text-slate-500">
+          Track drainage issues reported between verified cleaning cycles.
+        </p>
+
+        {historicalLoading ? (
+          <p className="text-sm text-slate-500">
+            Loading historical recurrence data...
+          </p>
+        ) : historicalError ? (
+          <p className="text-sm text-rose-700">{historicalError}</p>
+        ) : historicalRecurrences.length === 0 ? (
+          <p className="text-sm text-slate-500">
+            No historical recurrence records available.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b bg-slate-50 text-slate-500">
+                  <th className="p-3">Asset ID</th>
+                  <th className="p-3">Location</th>
+                  <th className="p-3">Cleaning Date</th>
+                  <th className="p-3">Next Cleaning</th>
+                  <th className="p-3">Issue</th>
+                  <th className="p-3">Reports</th>
+                  <th className="p-3">First Recurrence</th>
+                  <th className="p-3">Last Reported</th>
+                  <th className="p-3">Days to Recurrence</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {historicalRecurrences.map((record) => (
+                  <tr
+                    key={`${record.activity_id}-${record.issue || "no-issue"}`}
+                    className="border-b last:border-0"
+                  >
+                    <td className="p-3 font-medium">{record.asset_id}</td>
+
+                    <td className="p-3">{record.location}</td>
+
+                    <td className="p-3">
+                      {new Date(record.activity_date).toLocaleDateString(
+                        "en-IN",
+                      )}
+                    </td>
+
+                    <td className="p-3">
+                      {record.next_cleaning_date
+                        ? new Date(
+                            record.next_cleaning_date,
+                          ).toLocaleDateString("en-IN")
+                        : "Not scheduled"}
+                    </td>
+
+                    <td className="p-3">
+                      {record.issue || "No issue reported"}
+                    </td>
+
+                    <td className="p-3 text-center">
+                      {record.reports_after_cleaning}
+                    </td>
+
+                    <td className="p-3">
+                      {record.first_recurrence_date
+                        ? new Date(
+                            record.first_recurrence_date,
+                          ).toLocaleDateString("en-IN")
+                        : "—"}
+                    </td>
+
+                    <td className="p-3">
+                      {record.last_reported_at
+                        ? new Date(record.last_reported_at).toLocaleDateString(
+                            "en-IN",
+                          )
+                        : "—"}
+                    </td>
+
+                    <td className="p-3 font-semibold text-rose-700">
+                      {record.days_to_recurrence !== null
+                        ? `${record.days_to_recurrence} days`
+                        : "No recurrence yet"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       <section className="mt-8 rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="mb-2 text-lg font-semibold">
           Asset-wise Maintenance Effectiveness
