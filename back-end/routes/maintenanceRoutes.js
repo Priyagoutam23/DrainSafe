@@ -112,7 +112,6 @@ router.post("/", async (req, res) => {
   }
 });
 
-
 // PATCH update maintenance activity verification status
 router.patch("/:activityId/verification", async (req, res) => {
   const { activityId } = req.params;
@@ -144,7 +143,7 @@ router.patch("/:activityId/verification", async (req, res) => {
        RETURNING
          activity_id AS "activityId",
          verification_status AS "verificationStatus"`,
-      [verificationStatus, Number(activityId)]
+      [verificationStatus, Number(activityId)],
     );
 
     if (result.rows.length === 0) {
@@ -258,7 +257,6 @@ router.get("/recurrence", async (req, res) => {
   }
 });
 
-
 // GET historical maintenance recurrence
 // //verified_cleanings: selects only confirmed cleaning activities.
 // PARTITION BY asset_id: calculates the sequence separately for each drain.
@@ -282,9 +280,62 @@ router.get("/recurrence/history", async (req, res) => {
           AND verification_status = 'Verified'
       )
 
-      SELECT *
-      FROM verified_cleanings
-      ORDER BY asset_id, activity_date;
+          ,
+issue_recurrence AS (
+  SELECT
+    vc.activity_id,
+    vc.asset_id,
+    a.location,
+    vc.activity_date,
+    vc.next_cleaning_date,
+
+    MIN(r.issue) AS issue,
+
+    COUNT(r.asset_id)::int AS reports_after_cleaning,
+
+    MIN(
+      (r.created_at AT TIME ZONE 'Asia/Kolkata')::date
+    ) AS first_recurrence_date,
+
+    MAX(
+      (r.created_at AT TIME ZONE 'Asia/Kolkata')::date
+    ) AS last_reported_at
+
+  FROM verified_cleanings vc
+
+  INNER JOIN assets a
+    ON a.asset_id = vc.asset_id
+
+  LEFT JOIN reports r
+    ON r.asset_id = vc.asset_id
+
+    AND (r.created_at AT TIME ZONE 'Asia/Kolkata')::date
+        > vc.activity_date
+
+    AND (
+      vc.next_cleaning_date IS NULL
+      OR (r.created_at AT TIME ZONE 'Asia/Kolkata')::date
+         < vc.next_cleaning_date
+    )
+
+  GROUP BY
+    vc.activity_id,
+    vc.asset_id,
+    a.location,
+    vc.activity_date,
+    vc.next_cleaning_date,
+    LOWER(TRIM(r.issue))
+)
+
+      SELECT
+  *,
+  CASE
+    WHEN reports_after_cleaning > 0
+    THEN first_recurrence_date - activity_date
+    ELSE NULL
+  END AS days_to_recurrence
+FROM issue_recurrence
+ORDER BY asset_id, activity_date;
     `);
 
     res.json({
