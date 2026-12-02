@@ -169,12 +169,25 @@ function Maintenance() {
       ? history
       : history.filter((record) => record.assetId === selectedAsset);
 
+    const filteredActivities =
+  selectedAsset === "all"
+    ? activities
+    : activities.filter(
+        (activity) => activity.assetId === selectedAsset,
+      );
+
   const assetIds = [...new Set(history.map((record) => record.assetId))];
 
   // Calculate asset-wise maintenance effectiveness
   const assetAnalytics = Object.values(
     recurrences.reduce((acc, record) => {
       const assetId = record.assetId;
+      const days = Number(record.daysToRecurrence);
+
+      // Ignore records without valid recurrence days
+      if (record.daysToRecurrence == null || !Number.isFinite(days)) {
+        return acc;
+      }
 
       if (!acc[assetId]) {
         acc[assetId] = {
@@ -186,7 +199,7 @@ function Maintenance() {
       }
 
       acc[assetId].recurrenceGroups += 1;
-      acc[assetId].totalDays += Number(record.daysToRecurrence);
+      acc[assetId].totalDays += days;
 
       return acc;
     }, {}),
@@ -478,7 +491,7 @@ function Maintenance() {
           <p>Loading activities...</p>
         ) : activityError ? (
           <p className="text-rose-700">{activityError}</p>
-        ) : activities.length === 0 ? (
+        ) : filteredActivities.length === 0 ? (
           <p className="text-slate-500">No maintenance activities found.</p>
         ) : (
           <div className="overflow-x-auto">
@@ -494,7 +507,7 @@ function Maintenance() {
               </thead>
 
               <tbody>
-                {activities.map((activity) => (
+                {filteredActivities.map((activity) => (
                   <tr
                     key={activity.activityId}
                     className="border-b last:border-0"
