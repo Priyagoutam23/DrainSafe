@@ -15,11 +15,11 @@ function ReportsTable({ reports, onMarkResolved }) {
       .join(" ")
       .toLowerCase();
 
-//  Search + Status Filter ka logic
-//     - matchesSearch check karega ki report tumhari search se match karti hai ya nahi.
-// - matchesStatus check karega ki selected status match karta hai ya "All" selected hai.
-// - && ka matlab hai ki dono conditions true honi chahiye.
-// Example: tum search box mein Ward 04 likhti ho aur dropdown mein Open select karti ho, toh sirf wahi reports dikheingi jo dono conditions match karti hain.
+    //  Search + Status Filter ka logic
+    //     - matchesSearch check karega ki report tumhari search se match karti hai ya nahi.
+    // - matchesStatus check karega ki selected status match karta hai ya "All" selected hai.
+    // - && ka matlab hai ki dono conditions true honi chahiye.
+    // Example: tum search box mein Ward 04 likhti ho aur dropdown mein Open select karti ho, toh sirf wahi reports dikheingi jo dono conditions match karti hain.
     const matchesSearch = searchableText.includes(normalizedSearch);
 
     const matchesStatus =
@@ -81,8 +81,8 @@ function ReportsTable({ reports, onMarkResolved }) {
                     colSpan={5}
                     className="px-6 py-8 text-center text-sm text-slate-500"
                   >
-                    {searchTerm.trim()
-                      ? "No matching reports found."
+                    {searchTerm.trim() || statusFilter !== "All"
+                      ? "No reports match your search or selected filter."
                       : "No reports available yet."}
                   </td>
                 </tr>
