@@ -81,6 +81,21 @@ function Assets() {
 
     setCreateError("");
     setCreateSuccess("");
+    const cleanedFormData = {
+      assetId: formData.assetId.trim(),
+      location: formData.location.trim(),
+      assetType: formData.assetType.trim(),
+      assetCondition: formData.assetCondition,
+    };
+
+    if (
+      !cleanedFormData.assetId ||
+      !cleanedFormData.location ||
+      !cleanedFormData.assetType
+    ) {
+      setCreateError("Please fill all fields with valid values.");
+      return;
+    }
     setSubmitting(true);
 
     try {
