@@ -5,25 +5,37 @@ function ReportForm({ onCreateReport }) {
   const [location, setLocation] = useState("");
   const [issue, setIssue] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState("");
 
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    setSubmitting(true);
+    setFormError("");
 
-    const created = await onCreateReport({
+    const cleanedData = {
       assetId: assetId.trim(),
       location: location.trim(),
       issue: issue.trim(),
-    });
+    };
 
-    if (created) {
-      setAssetId("");
-      setLocation("");
-      setIssue("");
+    if (!cleanedData.assetId || !cleanedData.location || !cleanedData.issue) {
+      setFormError("Please fill all fields with valid values.");
+      return;
     }
 
-    setSubmitting(false);
+    setSubmitting(true);
+
+    try {
+      const created = await onCreateReport(cleanedData);
+
+      if (created) {
+        setAssetId("");
+        setLocation("");
+        setIssue("");
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -92,6 +104,12 @@ function ReportForm({ onCreateReport }) {
           />
         </div>
       </div>
+
+      {formError && (
+        <p role="alert" className="mt-3 text-sm text-rose-700">
+          {formError}
+        </p>
+      )}
 
       <button
         type="submit"
