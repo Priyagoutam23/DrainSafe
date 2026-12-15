@@ -24,15 +24,25 @@ router.get("/", async (req, res) => {
       count: result.rows.length,
       data: result.rows,
     });
+  
   } catch (error) {
-    console.error("Error fetching assets:", error);
+    console.error("Error fetching assets:", {
+      message: error.message,
+      code: error.code,
+      detail: error.detail,
+      table: error.table,
+      constraint: error.constraint,
+    });
 
     res.status(500).json({
       success: false,
       message: "Failed to fetch assets",
+      error: error.message,
+      code: error.code,
     });
   }
 });
+
 
 // Update asset condition
 // Update asset condition and record history
