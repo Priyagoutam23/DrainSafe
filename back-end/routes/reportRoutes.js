@@ -39,9 +39,17 @@ const pool = require("../db");
 // Baad mein hum index.js mein router ko /api/reports path par mount karenge. Isliye router ke andar "/" ka matlab hoga GET /api/reports.
 router.get("/", async (req, res) => {
   try {
-    const result = await pool.query(
-      'SELECT id, asset_id AS "assetId", location, issue, status FROM reports ORDER BY id',
-    );
+    const result = await pool.query(`
+  SELECT
+    id,
+    asset_id AS "assetId",
+    location,
+    issue,
+    status,
+    created_at AS "createdAt"
+  FROM reports
+  ORDER BY id
+`);
 
     res.json({
       success: true,
@@ -97,7 +105,7 @@ router.post("/", async (req, res) => {
     const insertResult = await pool.query(
       `INSERT INTO reports (id, asset_id, location, issue, status)
    VALUES ($1, $2, $3, $4, $5)
-   RETURNING id, asset_id AS "assetId", location, issue, status`,
+   RETURNING id, asset_id AS "assetId", location, issue, status,  created_at AS "createdAt"`,
       [
         newReport.id,
         newReport.assetId,
