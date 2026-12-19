@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import AssetsTable from "../components/AssetsTable";
+import { API } from "../services/api";
 
 function Assets() {
   const [assets, setAssets] = useState([]);
@@ -23,7 +24,7 @@ function Assets() {
   useEffect(() => {
     const loadAssets = async () => {
       try {
-        const response = await fetch("http://localhost:5000/api/assets");
+       const response = await fetch(`${API}/assets`);
 
         if (!response.ok) {
           throw new Error("Failed to fetch assets");
@@ -48,7 +49,7 @@ function Assets() {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/assets/${assetId}/condition`,
+        `${API}/assets/${encodeURIComponent(assetId)}/condition`,
         {
           method: "PATCH",
           headers: {
@@ -99,12 +100,12 @@ function Assets() {
     setSubmitting(true);
 
     try {
-      const response = await fetch("http://localhost:5000/api/assets", {
+      const response = await fetch(`${API}/assets`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(cleanedFormData),
       });
 
       const result = await response.json();

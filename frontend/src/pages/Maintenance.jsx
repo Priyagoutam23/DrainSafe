@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { API } from "../services/api";
 
 function getLocalDate() {
   const today = new Date();
@@ -18,6 +19,8 @@ function Maintenance() {
   const [activities, setActivities] = useState([]);
   const [activityLoading, setActivityLoading] = useState(true);
   const [activityError, setActivityError] = useState("");
+  const [verificationUpdating, setVerificationUpdating] = useState(null);
+  const [verificationError, setVerificationError] = useState("");
   // States for post-cleaning recurrence
   const [recurrences, setRecurrences] = useState([]);
   const [recurrenceLoading, setRecurrenceLoading] = useState(true);
@@ -45,9 +48,9 @@ function Maintenance() {
   useEffect(() => {
     const loadHistory = async () => {
       try {
-        const response = await fetch(
-          "http://localhost:5000/api/assets/history",
-        );
+        const response = await fetch(`${API}/assets/history`, {
+          cache: "no-store",
+        });
 
         if (!response.ok) {
           throw new Error("Failed to fetch maintenance history");
@@ -70,7 +73,9 @@ function Maintenance() {
   useEffect(() => {
     const loadActivities = async () => {
       try {
-        const response = await fetch("http://localhost:5000/api/maintenance");
+        const response = await fetch(`${API}/maintenance`, {
+          cache: "no-store",
+        });
 
         if (!response.ok) {
           throw new Error("Failed to fetch maintenance activities");
@@ -93,9 +98,9 @@ function Maintenance() {
   useEffect(() => {
     const loadRecurrences = async () => {
       try {
-        const response = await fetch(
-          "http://localhost:5000/api/maintenance/recurrence",
-        );
+        const response = await fetch(`${API}/maintenance/recurrence`, {
+          cache: "no-store",
+        });
 
         if (!response.ok) {
           throw new Error("Failed to fetch recurrence data");
@@ -120,9 +125,9 @@ function Maintenance() {
         setHistoricalLoading(true);
         setHistoricalError("");
 
-        const response = await fetch(
-          "http://localhost:5000/api/maintenance/recurrence/history",
-        );
+        const response = await fetch(`${API}/maintenance/recurrence/history`, {
+          cache: "no-store",
+        });
 
         if (!response.ok) {
           throw new Error("Failed to load historical recurrence data");
@@ -145,7 +150,9 @@ function Maintenance() {
   useEffect(() => {
     const loadAssets = async () => {
       try {
-        const response = await fetch("http://localhost:5000/api/assets");
+        const response = await fetch(`${API}/assets`, {
+          cache: "no-store",
+        });
 
         if (!response.ok) {
           throw new Error("Failed to fetch assets");
@@ -169,29 +176,33 @@ function Maintenance() {
       ? history
       : history.filter((record) => record.assetId === selectedAsset);
 
-    const filteredActivities =
-  selectedAsset === "all"
-    ? activities
-    : activities.filter(
-        (activity) => activity.assetId === selectedAsset,
-      );
+  const filteredActivities =
+    selectedAsset === "all"
+      ? activities
+      : activities.filter((activity) => activity.assetId === selectedAsset);
 
   const assetIds = [...new Set(history.map((record) => record.assetId))];
 
   // Calculate asset-wise maintenance effectiveness
   const assetAnalytics = Object.values(
-    recurrences.reduce((acc, record) => {
-      const assetId = record.assetId;
-      const days = Number(record.daysToRecurrence);
+    historicalRecurrences.reduce((acc, record) => {
+      const days = Number(record.days_to_recurrence);
 
       // Ignore records without valid recurrence days
-      if (record.daysToRecurrence == null || !Number.isFinite(days)) {
+      if (
+        record.days_to_recurrence == null ||
+        Number(record.reports_after_cleaning) <= 0 ||
+        !Number.isFinite(days) ||
+        days < 0
+      ) {
         return acc;
       }
 
+      const assetId = record.asset_id;
+
       if (!acc[assetId]) {
         acc[assetId] = {
-          assetId: assetId,
+          assetId,
           location: record.location,
           recurrenceGroups: 0,
           totalDays: 0,
@@ -222,6 +233,71 @@ function Maintenance() {
     1,
   );
 
+  const handleVerificationChange = async (activityId, verificationStatus) => {
+    setVerificationError("");
+    setVerificationUpdating(activityId);
+
+    try {
+      const response = await fetch(
+        `${API}/maintenance/${activityId}/verification`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ verificationStatus }),
+        },
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Verification update failed");
+      }
+
+      // Refresh maintenance activities
+      const activitiesResponse = await fetch(`${API}/maintenance`, {
+        cache: "no-store",
+      });
+
+      if (!activitiesResponse.ok) {
+        throw new Error("Could not refresh maintenance activities");
+      }
+
+      const activitiesResult = await activitiesResponse.json();
+      setActivities(activitiesResult.data);
+
+      // Refresh recurrence data
+      const recurrenceResponse = await fetch(`${API}/maintenance/recurrence`, {
+        cache: "no-store",
+      });
+
+      if (!recurrenceResponse.ok) {
+        throw new Error("Could not refresh recurrence data");
+      }
+
+      const recurrenceResult = await recurrenceResponse.json();
+      setRecurrences(recurrenceResult.data);
+
+      // Refresh historical recurrence
+      const historyResponse = await fetch(
+        `${API}/maintenance/recurrence/history`,
+        { cache: "no-store" },
+      );
+
+      if (!historyResponse.ok) {
+        throw new Error("Could not refresh historical recurrence");
+      }
+
+      const historyResult = await historyResponse.json();
+      setHistoricalRecurrences(historyResult.data || []);
+    } catch (err) {
+      console.error("Verification error:", err);
+      setVerificationError(err.message);
+    } finally {
+      setVerificationUpdating(null);
+    }
+  };
   //Create handleSubmit function
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -231,7 +307,7 @@ function Maintenance() {
     setSubmitting(true);
 
     try {
-      const response = await fetch("http://localhost:5000/api/maintenance", {
+      const response = await fetch(`${API}/maintenance`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -246,9 +322,9 @@ function Maintenance() {
       }
 
       // Refresh maintenance records
-      const refreshResponse = await fetch(
-        "http://localhost:5000/api/maintenance",
-      );
+      const refreshResponse = await fetch(`${API}/maintenance`, {
+        cache: "no-store",
+      });
 
       if (!refreshResponse.ok) {
         throw new Error("Activity saved, but refreshing records failed.");
@@ -260,7 +336,10 @@ function Maintenance() {
       // Refresh recurrence data after new maintenance activity
       try {
         const recurrenceResponse = await fetch(
-          "http://localhost:5000/api/maintenance/recurrence",
+          `${API}/maintenance/recurrence`,
+          {
+            cache: "no-store",
+          },
         );
 
         if (!recurrenceResponse.ok) {
@@ -486,6 +565,9 @@ function Maintenance() {
       {/* Actual Maintenance Activities */}
       <section className="mt-8 rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="mb-5 text-lg font-semibold">Maintenance Activities</h2>
+        {verificationError && (
+          <p className="mb-3 text-sm text-rose-700">{verificationError}</p>
+        )}
 
         {activityLoading ? (
           <p>Loading activities...</p>
@@ -503,6 +585,7 @@ function Maintenance() {
                   <th className="p-3">Activity</th>
                   <th className="p-3">Description</th>
                   <th className="p-3">Activity Date</th>
+                  <th className="p-3">Verification Status</th>
                 </tr>
               </thead>
 
@@ -520,6 +603,23 @@ function Maintenance() {
                       {new Date(activity.activityDate).toLocaleDateString(
                         "en-IN",
                       )}
+                    </td>
+                    <td className="p-3">
+                      <select
+                        value={activity.verificationStatus || "Pending"}
+                        disabled={verificationUpdating === activity.activityId}
+                        onChange={(e) =>
+                          handleVerificationChange(
+                            activity.activityId,
+                            e.target.value,
+                          )
+                        }
+                        className="rounded-lg border border-slate-300 px-2 py-1"
+                      >
+                        <option value="Pending">Pending</option>
+                        <option value="Verified">Verified</option>
+                        <option value="Rejected">Rejected</option>
+                      </select>
                     </td>
                   </tr>
                 ))}
@@ -633,8 +733,8 @@ function Maintenance() {
             No historical recurrence records available.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div className="w-full overflow-x-auto">
+            <table className="w-full  min-w-[1100px]  text-sm">
               <thead>
                 <tr className="border-b bg-slate-50 text-slate-500">
                   <th className="p-3">Asset ID</th>
@@ -720,8 +820,8 @@ function Maintenance() {
         </p>
 
         {/* Maintenance Intelligence KPI Cards */}
-        {!recurrenceLoading &&
-          !recurrenceError &&
+        {!historicalLoading &&
+          !historicalError &&
           assetAnalytics.length > 0 && (
             <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
               {/* Total assets */}
@@ -742,7 +842,10 @@ function Maintenance() {
                 </p>
 
                 <p className="mt-2 text-3xl font-bold text-rose-800">
-                  {fastestRecurrenceAsset?.averageDaysToRecurrence} days
+                  {fastestRecurrenceAsset?.averageDaysToRecurrence}{" "}
+                  {fastestRecurrenceAsset?.averageDaysToRecurrence === 1
+                    ? "day"
+                    : "days"}
                 </p>
               </div>
 
@@ -764,8 +867,8 @@ function Maintenance() {
           )}
 
         {/* Visual Recurrence Analytics */}
-        {!recurrenceLoading &&
-          !recurrenceError &&
+        {!historicalLoading &&
+          !historicalError &&
           assetAnalytics.length > 0 && (
             <div className="mb-8 rounded-xl border border-slate-200 p-5">
               <h3 className="mb-5 text-base font-semibold">
@@ -787,7 +890,8 @@ function Maintenance() {
                       </div>
 
                       <p className="text-sm font-semibold">
-                        {asset.averageDaysToRecurrence} days
+                        {asset.averageDaysToRecurrence}{" "}
+                        {asset.averageDaysToRecurrence === 1 ? "day" : "days"}
                       </p>
                     </div>
 
@@ -807,12 +911,12 @@ function Maintenance() {
             </div>
           )}
 
-        {recurrenceLoading ? (
+        {historicalLoading ? (
           <p className="text-sm text-slate-500">
             Calculating asset analytics...
           </p>
-        ) : recurrenceError ? (
-          <p className="text-sm text-rose-700">{recurrenceError}</p>
+        ) : historicalError ? (
+          <p className="text-sm text-rose-700">{historicalError}</p>
         ) : assetAnalytics.length === 0 ? (
           <p className="text-sm text-slate-500">
             No asset analytics available yet.
@@ -841,7 +945,8 @@ function Maintenance() {
                     </td>
 
                     <td className="p-3 font-semibold text-rose-700">
-                      {asset.averageDaysToRecurrence} days
+                      {asset.averageDaysToRecurrence}{" "}
+                      {asset.averageDaysToRecurrence === 1 ? "day" : "days"}
                     </td>
                   </tr>
                 ))}

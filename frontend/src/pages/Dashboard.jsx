@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import StatCard from "../components/StatCard";
 import RepeatFailureTable from "../components/RepeatFailureTable";
+import { API } from "../services/api";
+
+console.log("DRAINSAFE API URL:", API);
 
 function Dashboard() {
   const [reports, setReports] = useState([]);
@@ -19,9 +22,9 @@ function Dashboard() {
   useEffect(() => {
     const loadReports = async () => {
       try {
-        const response = await fetch(
-          "http://localhost:5000/api/reports"
-        );
+        const response = await fetch(`${API}/reports`, {
+  cache: "no-store",
+});
 
         if (!response.ok) {
           throw new Error("Failed to fetch reports");
@@ -44,9 +47,7 @@ function Dashboard() {
   useEffect(() => {
     const loadAssets = async () => {
       try {
-        const response = await fetch(
-          "http://localhost:5000/api/assets"
-        );
+        const response = await fetch(`${API}/assets`);
 
         if (!response.ok) {
           throw new Error("Failed to fetch assets");
@@ -69,9 +70,7 @@ function Dashboard() {
   useEffect(() => {
     const loadRepeatFailures = async () => {
       try {
-        const response = await fetch(
-          "http://localhost:5000/api/reports/repeat-failures"
-        );
+        const response = await fetch(`${API}/reports/repeat-failures`);
 
         if (!response.ok) {
           throw new Error("Failed to fetch repeat failures");
@@ -91,25 +90,25 @@ function Dashboard() {
   }, []);
 
   const openReportsCount = reports.filter(
-    (report) => report.status !== "Resolved"
+    (report) => report.status !== "Resolved",
   ).length;
 
   // Dashboard mein priority counts calculate
   const resolvedReportsCount = reports.filter(
-    (report) => report.status === "Resolved"
+    (report) => report.status === "Resolved",
   ).length;
-   
+
   const monitorCount = repeatFailures.filter(
-  (failure) => failure.priority === "Monitor"
-).length;
+    (failure) => failure.priority === "Monitor",
+  ).length;
 
-const highPriorityCount = repeatFailures.filter(
-  (failure) => failure.priority === "High"
-).length;
+  const highPriorityCount = repeatFailures.filter(
+    (failure) => failure.priority === "High",
+  ).length;
 
-const criticalPriorityCount = repeatFailures.filter(
-  (failure) => failure.priority === "Critical"
-).length;
+  const criticalPriorityCount = repeatFailures.filter(
+    (failure) => failure.priority === "Critical",
+  ).length;
 
   return (
     <div>
@@ -156,7 +155,7 @@ const criticalPriorityCount = repeatFailures.filter(
         />
       </div>
 
-            {/* Priority Breakdown */}
+      {/* Priority Breakdown */}
       <section className="mt-8">
         <div className="mb-4">
           <h2 className="text-lg font-bold text-slate-900">
@@ -169,9 +168,7 @@ const criticalPriorityCount = repeatFailures.filter(
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
-            <p className="text-sm font-semibold text-emerald-700">
-              Monitor
-            </p>
+            <p className="text-sm font-semibold text-emerald-700">Monitor</p>
             <p className="mt-2 text-3xl font-bold text-emerald-800">
               {repeatLoading ? "..." : monitorCount}
             </p>
@@ -181,9 +178,7 @@ const criticalPriorityCount = repeatFailures.filter(
           </div>
 
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
-            <p className="text-sm font-semibold text-amber-700">
-              High
-            </p>
+            <p className="text-sm font-semibold text-amber-700">High</p>
             <p className="mt-2 text-3xl font-bold text-amber-800">
               {repeatLoading ? "..." : highPriorityCount}
             </p>
@@ -193,9 +188,7 @@ const criticalPriorityCount = repeatFailures.filter(
           </div>
 
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-5">
-            <p className="text-sm font-semibold text-rose-700">
-              Critical
-            </p>
+            <p className="text-sm font-semibold text-rose-700">Critical</p>
             <p className="mt-2 text-3xl font-bold text-rose-800">
               {repeatLoading ? "..." : criticalPriorityCount}
             </p>
@@ -205,14 +198,12 @@ const criticalPriorityCount = repeatFailures.filter(
           </div>
         </div>
       </section>
-      
+
       {assetsError && (
         <p className="mt-3 text-sm text-rose-700">{assetsError}</p>
       )}
 
-      {error && (
-        <p className="mt-3 text-sm text-rose-700">{error}</p>
-      )}
+      {error && <p className="mt-3 text-sm text-rose-700">{error}</p>}
 
       {repeatError ? (
         <p className="mt-6 text-sm text-rose-700">{repeatError}</p>

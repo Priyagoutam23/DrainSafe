@@ -6,7 +6,7 @@ const maintenanceRoutes = require("./routes/maintenanceRoutes");
 
 // app humara Express application hai. Isse hum routes define karenge aur server start karenge.
 const app = express();
-const PORT = process.env.PORT |5000;
+const PORT = process.env.PORT || 5000;
 
 app.use(
   cors({

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import ReportsTable from "../components/ReportsTable";
 import ReportForm from "../components/ReportForm";
+import { API } from "../services/api";
 
 function Reports() {
   const [reports, setReports] = useState([]);
@@ -15,7 +16,7 @@ function Reports() {
     const loadReports = async () => {
       try {
         const response = await fetch(
-          "http://localhost:5000/api/reports"
+          `${API}/reports`
         );
 
         if (!response.ok) {
@@ -41,7 +42,7 @@ function Reports() {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/reports/${reportId}/status`,
+        `${API}/reports/${encodeURIComponent(reportId)}/status`,
         {
           method: "PATCH",
           headers: {
@@ -77,7 +78,7 @@ function Reports() {
 
     try {
       const response = await fetch(
-        "http://localhost:5000/api/reports",
+        `${API}/reports`,
         {
           method: "POST",
           headers: {

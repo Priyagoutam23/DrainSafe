@@ -9,7 +9,12 @@ CREATE TABLE IF NOT EXISTS maintenance_activities (
     description TEXT NOT NULL
         CHECK (LENGTH(TRIM(description)) > 0),
     activity_date DATE NOT NULL DEFAULT CURRENT_DATE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+verification_status VARCHAR(20) NOT NULL DEFAULT 'Pending'
+    CHECK (
+        verification_status IN ('Pending', 'Verified', 'Rejected')
+    )
 );
 
 CREATE INDEX IF NOT EXISTS idx_maintenance_activities_asset_date
